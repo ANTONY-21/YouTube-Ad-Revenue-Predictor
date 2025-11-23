@@ -1,0 +1,25 @@
+Linear Regression:
+  R2: 0.7472
+  RMSE: 1018.1658
+  MAE: 267.0709
+
+Ridge:
+  R2: 0.7472
+  RMSE: 1018.1639
+  MAE: 267.0626
+
+Lasso:
+  R2: 0.7472
+  RMSE: 1018.1843
+  MAE: 262.3929
+
+Decision Tree:
+  R2: 0.9208
+  RMSE: 570.0800
+  MAE: 78.4988
+
+Random Forest:
+  R2: 0.9562
+  RMSE: 423.7092
+  MAE: 59.7262
+

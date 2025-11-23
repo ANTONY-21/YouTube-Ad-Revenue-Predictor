@@ -1,0 +1,14 @@
+# Large model files
+*.pkl
+*.h5
+*.model
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
