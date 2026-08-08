@@ -1,110 +1,194 @@
-import streamlit as st
-import pandas as pd
-import numpy as np
+"""Streamlit front-end for the ad-revenue model.
+
+Runs from any working directory:
+
+    streamlit run app/app.py
+"""
+
+import json
+import sys
+from pathlib import Path
+
 import joblib
 import matplotlib.pyplot as plt
-import seaborn as sns
+import numpy as np
+import pandas as pd
+import streamlit as st
 
-# Set page config
+# --- Paths (resolved from __file__, so cwd does not matter) ---
+PKG_DIR = Path(__file__).resolve().parent.parent
+# The pickled pipeline holds a reference to features.add_engagement_rate, so
+# that module has to be importable before joblib.load() runs.
+sys.path.insert(0, str(PKG_DIR))
+
+MODEL_PATH = PKG_DIR / 'app' / 'model.pkl'
+META_PATH = PKG_DIR / 'app' / 'model_meta.json'
+RESULTS_PATH = PKG_DIR / 'model_results.txt'
+
 st.set_page_config(page_title="YouTube Ad Revenue Predictor", layout="wide")
 
-# Load model
+
 @st.cache_resource
 def load_model():
-    return joblib.load('app/model.pkl')
+    model = joblib.load(MODEL_PATH)
+    meta = json.loads(META_PATH.read_text(encoding='utf-8'))
+    return model, meta
+
 
 try:
-    model = load_model()
-except Exception as e:
+    model, meta = load_model()
+except FileNotFoundError:
+    st.error(
+        "Model not found. Train it first:\n\n"
+        "```\npython notebooks/analysis.py\n```"
+    )
+    st.stop()
+except Exception as e:  # noqa: BLE001 - surface anything else to the user
     st.error(f"Error loading model: {e}")
     st.stop()
 
-# Title and Description
+ranges = meta['numeric_ranges']
+categories = meta['categories']
+
+
+def bounded_input(label, key, step=None, decimals=0):
+    """A number_input whose bounds come from the training data, widened 5x.
+
+    Bounds are fixed constants -- never another widget's live value, which is
+    what made the previous version raise StreamlitValueAboveMaxError whenever
+    the user lowered a driving field after raising a dependent one.
+    """
+    r = ranges[key]
+    lo, hi, med = r['min'], r['max'], r['median']
+    span = hi - lo
+    widened_lo = max(0.0, lo - 2 * span)
+    widened_hi = hi + 4 * span
+    if decimals == 0:
+        return st.sidebar.number_input(
+            label,
+            min_value=int(widened_lo), max_value=int(widened_hi),
+            value=int(round(med)), step=int(step or max(1, span // 100)),
+        )
+    return st.sidebar.number_input(
+        label,
+        min_value=float(widened_lo), max_value=float(widened_hi),
+        value=float(round(med, decimals)), step=float(step or span / 100),
+    )
+
+
 st.title("💰 YouTube Ad Revenue Predictor")
-st.markdown("""
-This app predicts the estimated ad revenue for a YouTube video based on its performance metrics and contextual features.
-Adjust the inputs in the sidebar to see how they affect the revenue.
-""")
+st.markdown(
+    "Predicts estimated ad revenue for a YouTube video from its performance "
+    "metrics and contextual features. Adjust the sidebar inputs to see the effect."
+)
 
-# Sidebar Inputs
+# --- Sidebar inputs ---
 st.sidebar.header("Video Metrics")
-
-views = st.sidebar.number_input("Views", min_value=100, max_value=10000000, value=10000, step=1000)
-likes = st.sidebar.number_input("Likes", min_value=0, max_value=views, value=int(views * 0.05))
-comments = st.sidebar.number_input("Comments", min_value=0, max_value=views, value=int(views * 0.01))
-watch_time = st.sidebar.number_input("Watch Time (minutes)", min_value=0.0, value=views * 5.0)
-video_length = st.sidebar.number_input("Video Length (minutes)", min_value=1.0, max_value=120.0, value=10.0)
-subscribers = st.sidebar.number_input("Subscribers", min_value=1000, max_value=10000000, value=50000)
+views = bounded_input("Views", 'views')
+likes = bounded_input("Likes", 'likes')
+comments = bounded_input("Comments", 'comments')
+watch_time = bounded_input("Watch Time (minutes)", 'watch_time_minutes', decimals=2)
+video_length = bounded_input("Video Length (minutes)", 'video_length_minutes', decimals=2)
+subscribers = bounded_input("Subscribers", 'subscribers')
 
 st.sidebar.header("Contextual Info")
-category = st.sidebar.selectbox("Category", ['Gaming', 'Vlog', 'Tech', 'Education', 'Music', 'Comedy', 'News', 'Sports'])
-device = st.sidebar.selectbox("Device", ['Mobile', 'Desktop', 'Tablet', 'TV'])
-country = st.sidebar.selectbox("Country", ['USA', 'India', 'UK', 'Canada', 'Australia', 'Germany', 'Brazil'])
+# Options come from model_meta.json, written at training time, so they cannot
+# drift away from the categories the encoder actually saw.
+category = st.sidebar.selectbox("Category", categories['category'])
+device = st.sidebar.selectbox("Device", categories['device'])
+country = st.sidebar.selectbox("Country", categories['country'])
 
-# Feature Engineering
-engagement_rate = (likes + comments) / views if views > 0 else 0
-
-# Create Input DataFrame
+# engagement_rate is computed inside the pipeline, so it is not supplied here.
 input_data = pd.DataFrame({
     'views': [views],
-    'likes': [likes],
-    'comments': [comments],
+    'likes': [float(likes)],
+    'comments': [float(comments)],
     'watch_time_minutes': [watch_time],
     'video_length_minutes': [video_length],
     'subscribers': [subscribers],
     'category': [category],
     'device': [device],
     'country': [country],
-    'engagement_rate': [engagement_rate]
 })
 
-# Prediction
+# --- Extrapolation guard ---
+# Several columns span a very narrow band in the training data (views is
+# roughly 9.5k-10.5k). Predictions outside that band are extrapolation, and
+# the model has no basis for them.
+out_of_range = [
+    (key, ranges[key]['min'], ranges[key]['max'], value)
+    for key, value in [
+        ('views', views), ('likes', likes), ('comments', comments),
+        ('watch_time_minutes', watch_time),
+        ('video_length_minutes', video_length), ('subscribers', subscribers),
+    ]
+    if not (ranges[key]['min'] <= value <= ranges[key]['max'])
+]
+
+if out_of_range:
+    lines = "\n".join(
+        f"- **{k}** = {v:,.2f} — trained range is {lo:,.2f} to {hi:,.2f}"
+        for k, lo, hi, v in out_of_range
+    )
+    st.warning(
+        "Some inputs fall outside the range the model was trained on. "
+        "These predictions are extrapolation and should not be trusted:\n\n" + lines
+    )
+
 if st.button("Predict Revenue"):
-    prediction = model.predict(input_data)[0]
-    
-    # Display Result
+    prediction = float(model.predict(input_data)[0])
     st.success(f"Estimated Ad Revenue: **${prediction:,.2f}**")
-    
-    # Insights
+
     st.subheader("📊 Insights")
-    
     col1, col2, col3 = st.columns(3)
+    engagement_rate = (likes + comments) / views if views else 0.0
     col1.metric("Engagement Rate", f"{engagement_rate:.2%}")
-    col2.metric("CPM (Approx)", f"${(prediction / views * 1000):.2f}")
-    col3.metric("Revenue per View", f"${(prediction / views):.4f}")
-    
-    # Visualization: Impact of Views on Revenue (keeping other factors constant)
-    st.markdown("### Revenue Projection by Views")
-    
-    projected_views = np.linspace(views * 0.5, views * 2.0, 50)
-    projected_revenues = []
-    
-    for v in projected_views:
-        temp_df = input_data.copy()
-        temp_df['views'] = v
-        # Assume linear scaling for likes/comments/watch_time for simple projection
-        temp_df['likes'] = v * (likes/views)
-        temp_df['comments'] = v * (comments/views)
-        temp_df['watch_time_minutes'] = v * (watch_time/views)
-        temp_df['engagement_rate'] = (temp_df['likes'] + temp_df['comments']) / temp_df['views']
-        
-        pred = model.predict(temp_df)[0]
-        projected_revenues.append(pred)
-        
+    # Revenue per 1000 views is RPM (creator side), not CPM (advertiser side).
+    col2.metric("RPM (revenue / 1000 views)",
+                f"${prediction / views * 1000:.2f}" if views else "n/a")
+    col3.metric("Revenue per View", f"${prediction / views:.4f}" if views else "n/a")
+
+    # Sweep watch time across its observed range. Watch time is the dominant
+    # driver in this dataset, and sweeping within the trained range keeps the
+    # whole curve in-distribution.
+    st.markdown("### Revenue vs. Watch Time")
+    wt_lo, wt_hi = ranges['watch_time_minutes']['min'], ranges['watch_time_minutes']['max']
+    sweep = np.linspace(wt_lo, wt_hi, 60)
+
+    grid = pd.concat([input_data] * len(sweep), ignore_index=True)
+    grid['watch_time_minutes'] = sweep
+    projected = model.predict(grid)
+
     fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(projected_views, projected_revenues, color='green')
-    ax.axvline(x=views, color='red', linestyle='--', label='Current Views')
-    ax.set_xlabel("Views")
-    ax.set_ylabel("Estimated Revenue ($)")
-    ax.set_title("Projected Revenue vs. Views")
+    ax.plot(sweep, projected, color='green', label='Predicted revenue')
+    ax.axvline(x=watch_time, color='red', linestyle='--', label='Current watch time')
+    ax.set_xlabel("Watch time (minutes)")
+    ax.set_ylabel("Estimated revenue ($)")
+    ax.set_title("Projected Revenue vs. Watch Time")
     ax.legend()
+    fig.tight_layout()
     st.pyplot(fig)
+    plt.close(fig)
 
 st.markdown("---")
 st.markdown("### Model Info")
-try:
-    with open('model_results.txt', 'r') as f:
-        results = f.read()
-    st.text(results)
-except:
-    st.info("Model results not available.")
+st.markdown(
+    f"**Selected model:** {meta['best_model']}  |  "
+    f"**Test R²:** {meta['metrics']['R2']:.4f}  |  "
+    f"**Test RMSE:** {meta['metrics']['RMSE']:.2f}  |  "
+    f"**Trained on:** {meta['trained_rows']:,} rows"
+)
+
+with st.expander("Top features"):
+    st.table(
+        pd.DataFrame(
+            {'feature': list(meta['top_features']),
+             'importance': list(meta['top_features'].values())}
+        )
+    )
+
+with st.expander("Full model comparison"):
+    try:
+        st.text(RESULTS_PATH.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        st.info("Model results not available. Run notebooks/analysis.py first.")

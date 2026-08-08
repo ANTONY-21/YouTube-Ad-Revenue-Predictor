@@ -1,25 +1,74 @@
-Linear Regression:
-  R2: 0.7472
-  RMSE: 1018.1658
-  MAE: 267.0709
+Model comparison - ad_revenue_usd
+Dataset: youtube_ad_revenue_dataset.csv (120,000 rows after de-duplication)
+Split: 80/20, random_state=42
+Selection: one-standard-error rule on cross-validated RMSE -- the
+simplest model within one SE of the lowest CV RMSE. The test set is
+never used for selection.
+  Lowest CV RMSE:   Lasso (13.8986)
+  One-SE threshold: 13.9813
+  Within one SE:    Linear Regression, Ridge, Lasso
+
+Linear Regression:  <-- selected
+  CV RMSE: 13.9001 (+/- 0.0817 SE)
+  R2:      0.9526
+  RMSE:    13.4822
+  MAE:     3.1127
 
 Ridge:
-  R2: 0.7472
-  RMSE: 1018.1639
-  MAE: 267.0626
+  CV RMSE: 13.9001 (+/- 0.0817 SE)
+  R2:      0.9526
+  RMSE:    13.4819
+  MAE:     3.1103
+  params:  {'alpha': 1.0}
 
 Lasso:
-  R2: 0.7472
-  RMSE: 1018.1843
-  MAE: 262.3929
+  CV RMSE: 13.8986 (+/- 0.0826 SE)
+  R2:      0.9526
+  RMSE:    13.4782
+  MAE:     3.1226
+  params:  {'alpha': 0.1}
 
 Decision Tree:
-  R2: 0.9208
-  RMSE: 570.0800
-  MAE: 78.4988
+  CV RMSE: 14.2263 (+/- 0.0807 SE)
+  R2:      0.9502
+  RMSE:    13.8167
+  MAE:     4.9246
+  params:  {'max_depth': 8, 'min_samples_leaf': 20}
 
 Random Forest:
-  R2: 0.9562
-  RMSE: 423.7092
-  MAE: 59.7262
+  CV RMSE: 14.2118 (+/- 0.0301 SE)
+  R2:      0.9505
+  RMSE:    13.7766
+  MAE:     3.3923
+  params:  {'min_samples_leaf': 5}
 
+Error breakdown for Linear Regression:
+  complete rows (n=20,584): R2 1.0000, RMSE 0.2107, MAE 0.1651
+  imputed rows (n=3,416): R2 0.6673, RMSE 35.7324, MAE 20.8743
+
+Absolute coefficient (standardised) (Linear Regression):
+  watch_time_minutes                     59.685393
+  likes                                  15.074747
+  engagement_rate                        6.616715
+  comments                               3.731500
+  views                                  0.484931
+  device_TV                              0.139374
+  device_Desktop                         0.096023
+  country_IN                             0.087760
+  country_DE                             0.083363
+  category_Tech                          0.077554
+  category_Gaming                        0.077321
+  category_Music                         0.067955
+
+Outlier detection (Tukey 1.5*IQR rule, reported not removed):
+                      lower_fence  upper_fence  n_outliers    pct  kurtosis    shape
+column                                                                              
+views                    9732.000    10268.000         878  0.717     0.015   normal
+likes                    -695.500     2892.500           0  0.000    -1.196  uniform
+comments                 -175.500      724.500           0  0.000    -1.193  uniform
+watch_time_minutes      -7250.872    82394.974           0  0.000    -1.194  uniform
+video_length_minutes      -12.020       44.046           0  0.000    -1.202  uniform
+subscribers           -497019.250  1501718.750           0  0.000    -1.197  uniform
+ad_revenue_usd             41.359      464.141           0  0.000    -1.140  uniform
+  Expected flag rate under a normal:  0.698%
+  Expected flag rate under a uniform: 0.000% (max |z| = 1.732, inside the fences)

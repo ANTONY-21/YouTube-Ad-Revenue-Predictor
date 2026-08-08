@@ -1,0 +1,84 @@
+{
+  "best_model": "Linear Regression",
+  "best_params": {},
+  "metrics": {
+    "CV_RMSE": 13.90009269721595,
+    "CV_SE": 0.08165229801289267,
+    "R2": 0.9525586655354151,
+    "RMSE": 13.482221561450707,
+    "MAE": 3.1127263584040556
+  },
+  "trained_rows": 96000,
+  "categories": {
+    "category": [
+      "Education",
+      "Entertainment",
+      "Gaming",
+      "Lifestyle",
+      "Music",
+      "Tech"
+    ],
+    "device": [
+      "Desktop",
+      "Mobile",
+      "TV",
+      "Tablet"
+    ],
+    "country": [
+      "AU",
+      "CA",
+      "DE",
+      "IN",
+      "UK",
+      "US"
+    ]
+  },
+  "numeric_ranges": {
+    "views": {
+      "min": 9521.0,
+      "max": 10468.0,
+      "median": 10000.0
+    },
+    "likes": {
+      "min": 195.0,
+      "max": 2061.0,
+      "median": 1102.0
+    },
+    "comments": {
+      "min": 48.0,
+      "max": 515.0,
+      "median": 274.0
+    },
+    "watch_time_minutes": {
+      "min": 14659.105561843871,
+      "max": 61557.670089487176,
+      "median": 37522.22120523364
+    },
+    "video_length_minutes": {
+      "min": 2.000142316415417,
+      "max": 29.99979887976856,
+      "median": 16.009269456839867
+    },
+    "subscribers": {
+      "min": 1005.0,
+      "max": 999997.0,
+      "median": 503633.5
+    }
+  },
+  "target_range": {
+    "min": 126.59060343135118,
+    "max": 382.7682540396426
+  },
+  "top_features": {
+    "watch_time_minutes": 59.685393,
+    "likes": 15.074747,
+    "engagement_rate": 6.616715,
+    "comments": 3.7315,
+    "views": 0.484931,
+    "device_TV": 0.139374,
+    "device_Desktop": 0.096023,
+    "country_IN": 0.08776,
+    "country_DE": 0.083363,
+    "category_Tech": 0.077554
+  }
+}

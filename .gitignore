@@ -1,5 +1,9 @@
-# Large model files
-*.pkl
+# Trained model artifacts.
+#
+# app/model.pkl (7 KB) and app/model_meta.json are deliberately COMMITTED, so a
+# fresh clone can run the Streamlit app immediately without training first.
+# The app reads its dropdown options and trained ranges from model_meta.json.
+# Regenerate both with: python notebooks/analysis.py
 *.h5
 *.model
 
@@ -11,4 +15,5 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 venv/
+.venv/
 .env
