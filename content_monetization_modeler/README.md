@@ -102,7 +102,7 @@ YouTube-Ad-Revenue-Predictor/
 └── content_monetization_modeler/
     ├── app/
     │   ├── app.py                   # Streamlit application
-    │   ├── model.pkl                # Trained pipeline (gitignored; see Setup)
+    │   ├── model.pkl                # Trained pipeline (committed; see Setup)
     │   └── model_meta.json          # Categories, trained ranges, metrics
     ├── notebooks/
     │   └── analysis.py              # EDA, outlier check, tuning, comparison
