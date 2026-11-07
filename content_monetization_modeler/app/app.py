@@ -81,6 +81,8 @@ st.markdown(
     "Predicts estimated ad revenue for a YouTube video from its performance "
     "metrics and contextual features. Adjust the sidebar inputs to see the effect."
 )
+st.info("This educational model was trained on synthetic data. Its estimates and "
+        "test scores do not establish real YouTube revenue or support financial decisions.")
 
 # --- Sidebar inputs ---
 st.sidebar.header("Video Metrics")
@@ -138,6 +140,9 @@ if out_of_range:
 if st.button("Predict Revenue"):
     prediction = float(model.predict(input_data)[0])
     st.success(f"Estimated Ad Revenue: **${prediction:,.2f}**")
+    if prediction < 0:
+        st.warning("The model returned a negative value, which is not a meaningful revenue estimate. "
+                   "It has not been silently changed; review the inputs and model limitations.")
 
     st.subheader("📊 Insights")
     col1, col2, col3 = st.columns(3)
